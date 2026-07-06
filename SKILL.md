@@ -55,8 +55,25 @@ Progress:
 - [ ] Cluster by theme
 - [ ] Highlight top papers (upvotes + relevance)
 - [ ] Write digest report
-- [ ] Save report if user wants persistence
+- [ ] Save report to resolved path (see below)
 ```
+
+### Save report (required by default)
+
+After writing the digest, **always save** the full report as a markdown file unless the user explicitly says not to.
+
+**Resolve save path** in this priority order:
+
+1. **User-specified path** in the prompt (absolute or relative to workspace), e.g. `保存到 docs/papers/2026-07-06.md`
+2. **Project config** `.cursor/hf-papers-watch.json` → `report_path` (see [Report path config](#report-path-config))
+3. **Default:** `{workspace}/reports/daily-papers/{YYYY-MM-DD}.md`
+
+Rules:
+
+- Create parent directories if missing (`mkdir -p` equivalent).
+- Filename: `{YYYY-MM-DD}.md` for daily digest; `{YYYY-MM-DD}-{slug}.md` for domain deep dives.
+- After saving, tell the user the **absolute path** and confirm success.
+- Chat output can be a shorter summary; the file should contain the **full** report.
 
 ### Steps
 
@@ -116,9 +133,27 @@ If the user names domains or keywords (e.g. "我只关心 VLA 和 diffusion"):
 2. {Paper + reason}
 ```
 
-**Output preference:** For long digests (10+ papers), prefer a **Canvas** (read canvas skill) with themed sections and sortable tables. For quick daily glances, chat markdown is fine.
+**Output preference:** For long digests (10+ papers), prefer a **Canvas** (read canvas skill) with themed sections and sortable tables. Still save the full markdown file to disk.
 
-**Save location (when asked):** `reports/daily-papers/{YYYY-MM-DD}.md` in the workspace, or user-specified path.
+### Report path config
+
+If `{workspace}/.cursor/hf-papers-watch.json` exists, read it before saving:
+
+```json
+{
+  "report_path": "reports/daily-papers",
+  "save_reports": true,
+  "language": "zh"
+}
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `report_path` | `reports/daily-papers` | Directory for daily digests (relative to workspace) |
+| `save_reports` | `true` | Set `false` to skip auto-save |
+| `language` | match user | Report language hint |
+
+Domain deep dives use `report_path` from the same file, or append `-watch` suffix if `domain_report_path` is set.
 
 ---
 
@@ -133,6 +168,7 @@ Progress:
 - [ ] Shortlist candidates
 - [ ] Fetch full content for top picks
 - [ ] Write detailed interpretations
+- [ ] Save report to resolved path (same rules as daily digest)
 ```
 
 ### Steps

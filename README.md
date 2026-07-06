@@ -477,11 +477,51 @@ curl "https://huggingface.co/papers/2606.29526.md"
 
 ---
 
-## 9. 报告输出说明
+## 9. 报告输出与自动保存
 
-### 9.1 推荐保存目录
+### 9.1 自动保存（默认开启）
 
-可在项目中建立固定结构，方便积累：
+生成报告后，Agent **会自动保存**为 Markdown 文件，并在对话中告知完整路径。
+
+**路径优先级：**
+
+1. 你在 prompt 里指定的路径（最高优先级）
+2. 项目配置 `.cursor/hf-papers-watch.json` 中的 `report_path`
+3. 默认 `{项目根目录}/reports/daily-papers/{YYYY-MM-DD}.md`
+
+**示例 prompt：**
+
+```
+总结今天的 daily papers，保存到 docs/research/daily/2026-07-06.md
+```
+
+```
+总结今天的 daily papers
+（未指定路径 → 自动保存到 reports/daily-papers/2026-07-06.md）
+```
+
+### 9.2 配置文件
+
+在项目根目录创建 `.cursor/hf-papers-watch.json`：
+
+```json
+{
+  "keywords": ["VLA", "embodied AI"],
+  "themes": ["robotics"],
+  "depth": "overview",
+  "language": "zh",
+  "report_path": "reports/daily-papers",
+  "save_reports": true
+}
+```
+
+| 字段 | 说明 |
+|------|------|
+| `report_path` | 日报保存目录（相对项目根目录） |
+| `save_reports` | `true` 自动保存；`false` 仅输出到对话 |
+| `language` | 报告语言偏好 |
+
+### 9.3 推荐目录结构
 
 ```
 reports/
@@ -493,7 +533,7 @@ reports/
     └── 2026-07-diffusion.md
 ```
 
-### 9.2 语言
+### 9.4 语言
 
 Agent 默认**跟随你的对话语言**。中文提问 → 中文报告；英文提问 → 英文报告。可在 prompt 中强制指定：
 
@@ -501,7 +541,7 @@ Agent 默认**跟随你的对话语言**。中文提问 → 中文报告；英�
 用中文写报告
 ```
 
-### 9.3 质量原则
+### 9.5 质量原则
 
 Skill 要求 Agent：
 
