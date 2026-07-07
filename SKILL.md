@@ -106,59 +106,77 @@ Rules:
 2. **Cluster** papers into 4–8 themes (e.g. LLM reasoning, VLA/robotics, diffusion, RAG, safety, training efficiency). A paper may appear in one primary theme.
 3. **Rank** within each theme by upvotes; note submitter/org when notable.
 4. **Summarize** each highlighted paper in 2–4 sentences: problem → method → result → why it matters.
-5. **Synthesize** cross-cutting trends in a short "Today's landscape" paragraph.
-6. **Deliver** using the report template below.
+5. **Synthesize** cross-cutting trends for **Trend signals** and pick top 3–5 for **Worth a deeper read**.
+6. **Save** using the required five-section template below.
 
 ### User interest filter (optional)
 
 If the user names domains or keywords (e.g. "我只关心 VLA 和 diffusion"):
 
-- After fetching the full daily list, **filter and boost** papers matching those terms (title, summary, ai_summary).
-- Add a dedicated **"Matches your interests"** section at the top with deeper mini-summaries.
-- Still include a brief **"Other notable papers"** section so the digest stays complete.
+- Filter and boost matching papers in **概览** (mark with ★ or list matched IDs first).
+- Expand matched papers with more detail in **解读**; keep others brief.
+- Do not add extra top-level sections; stay within the five-section template.
 
-### Daily digest report template
+### Daily digest report template (required)
+
+**Always save** to `{report_path}/{YYYY-MM-DD}.md` (default: `reports/daily-papers/2026-07-07.md`).
+
+Use **exactly** these five sections, in this order. Do not rename, omit, or reorder them. Write in the user's language for prose; keep section headings as shown below.
 
 ```markdown
-# Daily Papers Digest — {DATE}
+# Daily Papers Digest — {YYYY-MM-DD}
 
 > Source: [Hugging Face Daily Papers](https://huggingface.co/papers) · {N} papers reviewed
 
 ## Executive summary
-{3–5 sentences: dominant themes, standout work, what's heating up}
 
-## Matches your interests
-{Omit if no user filter specified}
+{3–5 sentences: dominant themes, standout papers, what's heating up today}
 
-| Paper | Theme | Upvotes | One-line takeaway |
-|-------|-------|---------|-------------------|
-| [{title}]({url}) | {theme} | {n} | {takeaway} |
+## 概览
 
-## By theme
+{Table of all reviewed papers, sorted by upvotes descending}
 
-### {Theme 1}
-**{Paper title}** · [{id}]({url}) · ↑{upvotes}
-- **Problem:** ...
-- **Approach:** ...
-- **Results:** ...
-- **Why care:** ...
+| 论文 | 主题 | ↑ | 一句话 |
+|------|------|---|--------|
+| [{title}](https://huggingface.co/papers/{id}) | {theme} | {n} | {one-line takeaway} |
 
-### {Theme 2}
-...
+{If user specified keywords: add a short note above the table listing matched papers, or duplicate matched rows at the top with ★}
 
-## Other notable papers
-- [{title}]({url}) — {one line}
+## 解读
+
+{Grouped by theme; 4–8 themes. For each highlighted paper (top papers + notable ones):}
+
+### {Theme name}
+
+**[{Title}](https://huggingface.co/papers/{id})** · `{id}` · ↑{upvotes}
+
+- **问题：** {problem}
+- **方法：** {approach}
+- **结果：** {results / evidence}
+- **为何关注：** {why it matters}
+
+{Repeat per paper within theme. Brief one-liner OK for lower-upvote papers.}
 
 ## Trend signals
-- {Pattern 1 across multiple papers}
-- {Pattern 2}
+
+- {Cross-paper pattern 1}
+- {Cross-paper pattern 2}
+- {3–5 bullets total}
 
 ## Worth a deeper read
-1. {Paper + reason}
-2. {Paper + reason}
+
+1. **[{Title}](https://huggingface.co/papers/{id})** — {reason}
+2. **[{Title}](https://huggingface.co/papers/{id})** — {reason}
+3. **...** — {top 3–5 picks}
 ```
 
-**Output preference:** For long digests (10+ papers), prefer a **Canvas** (read canvas skill) with themed sections and sortable tables. Still save the full markdown file to disk.
+**Formatting rules:**
+
+- File path: `reports/daily-papers/{YYYY-MM-DD}.md` unless user or config overrides `report_path`.
+- Every paper cited must link to `https://huggingface.co/papers/{id}`.
+- **概览** = compact table only; no long prose.
+- **解读** = detailed problem → method → results → why care.
+- Chat reply can be shorter; the **saved file must follow the full template**.
 
 ### Report path config
 

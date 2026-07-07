@@ -154,13 +154,46 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily -
 重新生成今天的 daily papers 报告
 ```
 
-### 4.4 报告默认保存路径
+### 4.4 报告格式（固定）
 
-| 优先级 | 来源 |
-|--------|------|
-| 1 | prompt 里指定的路径 |
-| 2 | `.cursor/hf-papers-watch.json` → `report_path` |
-| 3 | `{项目根}/reports/daily-papers/{YYYY-MM-DD}.md` |
+保存路径：`reports/daily-papers/{YYYY-MM-DD}.md`
+
+**必须包含以下五个章节（顺序固定）：**
+
+| 章节 | 内容 |
+|------|------|
+| **Executive summary** | 3–5 句话概括当日主线 |
+| **概览** | 全部论文表格（论文 \| 主题 \| ↑ \| 一句话），按 upvotes 排序 |
+| **解读** | 按主题分组，每篇：问题 → 方法 → 结果 → 为何关注 |
+| **Trend signals** | 3–5 条跨论文趋势 |
+| **Worth a deeper read** | Top 3–5 推荐深读及理由 |
+
+示例文件名：`reports/daily-papers/2026-07-07.md`
+
+```
+# Daily Papers Digest — 2026-07-07
+
+## Executive summary
+...
+
+## 概览
+| 论文 | 主题 | ↑ | 一句话 |
+...
+
+## 解读
+### LLM / Agent
+**[Title](url)** · `id` · ↑18
+- **问题：** ...
+- **方法：** ...
+- **结果：** ...
+- **为何关注：** ...
+
+## Trend signals
+- ...
+
+## Worth a deeper read
+1. **[Title](url)** — ...
+```
 
 ---
 
