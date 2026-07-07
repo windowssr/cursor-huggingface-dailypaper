@@ -5,30 +5,55 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 
 BASE_URL = "https://huggingface.co/api"
+HF_PAPERS_URL = "https://huggingface.co/papers"
+ARXIV_PDF_URL = "https://arxiv.org/pdf/{paper_id}.pdf"
+USER_AGENT = "cursor-huggingface-daily-papers-skill/1.1"
+
+
+def _request(url: str, *, timeout: int = 120) -> urllib.request.Request:
+    return urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
 
 
 def _get(url: str) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "cursor-huggingface-daily-papers-skill/1.0"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(_request(url), timeout=60) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
         body = exc.read().decode(errors="replace")
         raise SystemExit(f"HTTP {exc.code} for {url}: {body[:500]}") from exc
     except urllib.error.URLError as exc:
         raise SystemExit(f"Network error for {url}: {exc.reason}") from exc
+
+
+def _download_bytes(url: str, dest: Path, *, timeout: int = 120) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with urllib.request.urlopen(_request(url, timeout=timeout), timeout=timeout) as resp:
+            data = resp.read()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode(errors="replace")
+        raise RuntimeError(f"HTTP {exc.code} for {url}: {body[:300]}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Network error for {url}: {exc.reason}") from exc
+    dest.write_bytes(data)
+
+
+def _safe_stem(text: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^\w\- ]+", "", text, flags=re.UNICODE).strip()
+    cleaned = re.sub(r"\s+", "-", cleaned)
+    cleaned = cleaned[:80].strip("-")
+    return cleaned or fallback
 
 
 def _paper_id(entry: dict[str, Any]) -> str | None:
@@ -111,17 +136,94 @@ def fetch_paper_metadata(paper_id: str) -> dict[str, Any]:
 
 
 def fetch_paper_markdown(paper_id: str) -> str:
-    req = urllib.request.Request(
-        f"https://huggingface.co/papers/{paper_id}.md",
-        headers={"User-Agent": "cursor-huggingface-daily-papers-skill/1.0"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(_request(f"{HF_PAPERS_URL}/{paper_id}.md"), timeout=60) as resp:
             return resp.read().decode(errors="replace")
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return ""
         raise SystemExit(f"HTTP {exc.code} fetching markdown for {paper_id}") from exc
+
+
+def download_paper(
+    paper_id: str,
+    output_dir: Path,
+    *,
+    formats: set[str],
+    use_title: bool = False,
+) -> dict[str, Any]:
+    """Download paper assets. PDF comes from arXiv; markdown from Hugging Face."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    result: dict[str, Any] = {
+        "paper_id": paper_id,
+        "saved": [],
+        "skipped": [],
+        "errors": [],
+    }
+
+    title = paper_id
+    if use_title:
+        try:
+            meta = fetch_paper_metadata(paper_id)
+            title = meta.get("title") or paper_id
+        except SystemExit:
+            title = paper_id
+
+    stem = f"{paper_id}-{_safe_stem(title, paper_id)}" if use_title else paper_id
+
+    if "pdf" in formats:
+        pdf_path = output_dir / f"{stem}.pdf"
+        try:
+            _download_bytes(ARXIV_PDF_URL.format(paper_id=paper_id), pdf_path)
+            result["saved"].append(str(pdf_path.resolve()))
+        except RuntimeError as exc:
+            result["errors"].append({"format": "pdf", "message": str(exc)})
+
+    if "markdown" in formats or "md" in formats:
+        md_path = output_dir / f"{stem}.md"
+        try:
+            markdown = fetch_paper_markdown(paper_id)
+            if markdown:
+                md_path.write_text(markdown, encoding="utf-8")
+                result["saved"].append(str(md_path.resolve()))
+            else:
+                result["skipped"].append({"format": "markdown", "reason": "not_available_on_hf"})
+        except SystemExit as exc:
+            result["errors"].append({"format": "markdown", "message": str(exc)})
+
+    return result
+
+
+def download_daily_papers(
+    *,
+    output_dir: Path,
+    formats: set[str],
+    target_date: str | None = None,
+    week: str | None = None,
+    month: str | None = None,
+    sort: str = "trending",
+    limit: int = 50,
+    use_title: bool = False,
+) -> dict[str, Any]:
+    papers = fetch_daily_papers(
+        target_date=target_date,
+        week=week,
+        month=month,
+        sort=sort,
+        limit=limit,
+    )
+    downloads: list[dict[str, Any]] = []
+    for entry in papers:
+        pid = entry.get("id")
+        if not pid:
+            continue
+        downloads.append(download_paper(pid, output_dir, formats=formats, use_title=use_title))
+
+    return {
+        "output_dir": str(output_dir.resolve()),
+        "count": len(downloads),
+        "downloads": downloads,
+    }
 
 
 def main() -> None:
@@ -145,7 +247,46 @@ def main() -> None:
     md = sub.add_parser("markdown", help="Fetch paper markdown content")
     md.add_argument("paper_id")
 
+    dl = sub.add_parser("download", help="Download paper PDF (arXiv) and/or markdown (HF)")
+    dl.add_argument("paper_id")
+    dl.add_argument("--output-dir", "-o", default="papers", help="Output directory")
+    dl.add_argument(
+        "--format",
+        "-f",
+        action="append",
+        choices=["pdf", "markdown", "md", "both"],
+        default=["both"],
+        help="Download format (default: both)",
+    )
+    dl.add_argument("--use-title", action="store_true", help="Include sanitized title in filename")
+
+    dl_daily = sub.add_parser("download-daily", help="Download papers from daily feed")
+    dl_daily.add_argument("--date", help="YYYY-MM-DD (default: today)")
+    dl_daily.add_argument("--week", help="ISO week, e.g. 2026-W27")
+    dl_daily.add_argument("--month", help="Month, e.g. 2026-07")
+    dl_daily.add_argument("--sort", default="trending", choices=["trending", "publishedAt"])
+    dl_daily.add_argument("--limit", type=int, default=50)
+    dl_daily.add_argument("--output-dir", "-o", default="papers/daily", help="Output directory")
+    dl_daily.add_argument(
+        "--format",
+        "-f",
+        action="append",
+        choices=["pdf", "markdown", "md", "both"],
+        default=["both"],
+        help="Download format (default: both)",
+    )
+    dl_daily.add_argument("--use-title", action="store_true", help="Include sanitized title in filename")
+
     args = parser.parse_args()
+
+    def _normalize_formats(values: list[str]) -> set[str]:
+        out: set[str] = set()
+        for value in values:
+            if value == "both":
+                out.update({"pdf", "markdown"})
+            else:
+                out.add("markdown" if value == "md" else value)
+        return out or {"pdf", "markdown"}
 
     if args.command == "daily":
         target = args.date or date.today().isoformat()
@@ -168,6 +309,35 @@ def main() -> None:
             print(json.dumps({"error": "markdown_not_available", "paper_id": args.paper_id}), file=sys.stderr)
             sys.exit(1)
         print(content)
+    elif args.command == "download":
+        result = download_paper(
+            args.paper_id,
+            Path(args.output_dir),
+            formats=_normalize_formats(args.format),
+            use_title=args.use_title,
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if not result["saved"]:
+            sys.exit(1)
+    elif args.command == "download-daily":
+        target = args.date or date.today().isoformat()
+        out_dir = Path(args.output_dir)
+        if args.date and not args.week and not args.month:
+            out_dir = out_dir / target
+        result = download_daily_papers(
+            output_dir=out_dir,
+            formats=_normalize_formats(args.format),
+            target_date=target if not args.week and not args.month else None,
+            week=args.week,
+            month=args.month,
+            sort=args.sort,
+            limit=args.limit,
+            use_title=args.use_title,
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        saved_count = sum(len(item["saved"]) for item in result["downloads"])
+        if saved_count == 0:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -19,6 +19,7 @@ Two workflows: **daily digest** and **domain deep dive**. Always fetch real data
 | "今天的 daily paper" / "daily digest" / "论文日报" | [Daily digest](#daily-digest-workflow) |
 | "关注 X 领域" / "搜索 Y 关键词" / "详细解读这篇" | [Domain deep dive](#domain-deep-dive-workflow) |
 | User shares HF or arXiv URL/ID | Parse ID → metadata + markdown → deep dive on that paper |
+| "下载论文" / "download papers" | [Download papers](#download-papers-workflow) |
 
 Parse paper IDs from: `huggingface.co/papers/{id}`, `arxiv.org/abs/{id}`, bare `{id}` like `2606.29526`.
 
@@ -33,9 +34,13 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily -
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py search "your keywords" --limit 30
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py metadata PAPER_ID
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py markdown PAPER_ID
+python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download PAPER_ID -o papers --format both
+python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download-daily --date YYYY-MM-DD -o papers/daily --format pdf
 ```
 
 **Fallback:** `curl` the same endpoints (see [reference.md](reference.md)).
+
+**PDF note:** Hugging Face does **not** host PDFs. PDF downloads use arXiv: `https://arxiv.org/pdf/{id}.pdf`. HF only provides metadata JSON and optional markdown (`.md`).
 
 - Default date: today (user local date if known, else UTC).
 - Paginate with `--limit` up to 100; increase `max_pages` in script if needed.
@@ -51,12 +56,32 @@ Copy and track:
 
 ```
 Progress:
+- [ ] Resolve target report path for the date
+- [ ] Check whether report already exists (skip if yes)
 - [ ] Fetch daily papers (trending, limit 30–50)
 - [ ] Cluster by theme
 - [ ] Highlight top papers (upvotes + relevance)
 - [ ] Write digest report
 - [ ] Save report to resolved path (see below)
 ```
+
+### Skip if today's report already exists (default)
+
+Before fetching papers or writing anything, **resolve the target file path** (see [Save report](#save-report-required-by-default)) and check whether it already exists.
+
+**If the file exists and is non-empty:**
+
+- **Do not** re-fetch daily papers, regenerate, or overwrite the file.
+- Read the existing report and show the user a brief reply: confirm the path, optionally paste executive summary / top highlights from the file.
+- Offer to open the file or run a deep dive on specific papers if useful.
+
+**Only regenerate when the user explicitly asks**, e.g.:
+
+- 「重新生成」「更新报告」「refresh」「regenerate」「overwrite」
+- Or a **different date** than the existing file
+- Or a **different output path** than the existing file
+
+Config: `.cursor/hf-papers-watch.json` → `"skip_existing_report": true` (default). Set `false` to always regenerate.
 
 ### Save report (required by default)
 
@@ -143,6 +168,7 @@ If `{workspace}/.cursor/hf-papers-watch.json` exists, read it before saving:
 {
   "report_path": "reports/daily-papers",
   "save_reports": true,
+  "skip_existing_report": true,
   "language": "zh"
 }
 ```
@@ -151,9 +177,71 @@ If `{workspace}/.cursor/hf-papers-watch.json` exists, read it before saving:
 |-------|---------|-------------|
 | `report_path` | `reports/daily-papers` | Directory for daily digests (relative to workspace) |
 | `save_reports` | `true` | Set `false` to skip auto-save |
+| `skip_existing_report` | `true` | If report for that date already exists, do not regenerate |
 | `language` | match user | Report language hint |
 
 Domain deep dives use `report_path` from the same file, or append `-watch` suffix if `domain_report_path` is set.
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `download_path` | `papers` | Default directory for downloaded PDFs/markdown |
+| `download_format` | `both` | `pdf`, `markdown`, or `both` |
+
+---
+
+## Download papers workflow
+
+When the user asks to download papers (single, batch from daily digest, or top-N from a report):
+
+```
+Progress:
+- [ ] Resolve paper IDs (from daily fetch, search, or user list)
+- [ ] Resolve output directory
+- [ ] Download PDF and/or markdown
+- [ ] Report saved file paths
+```
+
+### Sources
+
+| Asset | Source | Endpoint |
+|-------|--------|----------|
+| Metadata | Hugging Face | `GET /api/papers/{id}` |
+| Markdown | Hugging Face | `GET /papers/{id}.md` (arXiv HTML based; may 404) |
+| **PDF** | **arXiv (not HF)** | `https://arxiv.org/pdf/{id}.pdf` |
+
+There is **no** Hugging Face PDF download API. Always use arXiv for PDFs.
+
+### Resolve output directory
+
+1. User-specified path in prompt
+2. `.cursor/hf-papers-watch.json` → `download_path`
+3. Default: `{workspace}/papers/` or `{workspace}/papers/daily/{YYYY-MM-DD}/` for daily batch
+
+### Commands
+
+```bash
+# Single paper: PDF + markdown
+python scripts/fetch_papers.py download 2607.02642 -o papers --format both
+
+# PDF only
+python scripts/fetch_papers.py download 2607.02642 -o papers --format pdf
+
+# All papers from today's daily feed
+python scripts/fetch_papers.py download-daily --date 2026-07-07 -o papers/daily --format pdf --limit 20
+
+# Filenames with title slug
+python scripts/fetch_papers.py download 2607.02642 -o papers --use-title
+```
+
+### After daily digest
+
+If the user wants report + downloads together:
+
+1. Generate and save the digest report (existing workflow).
+2. Download PDFs for all papers in the digest, or only top-N / matched keywords.
+3. Tell the user both the report path and download directory with file counts.
+
+On partial failure (markdown 404, network error), continue other papers and summarize successes/failures.
 
 ---
 
@@ -262,7 +350,9 @@ If the user wants ongoing tracking, offer to save a watch config in the workspac
   "keywords": ["VLA", "vision language action", "embodied AI"],
   "themes": ["robotics", "world models"],
   "depth": "overview",
-  "report_path": "reports/domain-watch/"
+  "report_path": "reports/domain-watch/",
+  "download_path": "papers",
+  "download_format": "both"
 }
 ```
 

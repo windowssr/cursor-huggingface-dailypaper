@@ -16,6 +16,19 @@ Read endpoints are public; no token required.
 | `GET /api/datasets?filter=arxiv:{id}` | Linked datasets |
 | `GET /api/spaces?filter=arxiv:{id}` | Linked Spaces |
 
+## Download sources (important)
+
+Hugging Face **does not provide a PDF download API**. Papers on hf.co/papers are indexed from arXiv.
+
+| Format | Provider | URL |
+|--------|----------|-----|
+| PDF | arXiv | `https://arxiv.org/pdf/{id}.pdf` |
+| Markdown | Hugging Face | `https://huggingface.co/papers/{id}.md` |
+| Metadata | Hugging Face | `https://huggingface.co/api/papers/{id}` |
+| Abstract page | arXiv | `https://arxiv.org/abs/{id}` |
+
+Markdown on HF depends on arXiv HTML existing; otherwise 404 and fall back to PDF/abstract.
+
 ## Daily papers query parameters
 
 | Param | Example | Notes |
@@ -47,7 +60,8 @@ Read endpoints are public; no token required.
 
 1. `/api/papers/{id}` for metadata + abstract
 2. `/papers/{id}.md` for full text
-3. `https://arxiv.org/abs/{id}` or PDF if HF content is thin
+3. `https://arxiv.org/pdf/{id}.pdf` for original PDF
+4. `https://arxiv.org/abs/{id}` for abstract page
 
 ## Script usage
 
@@ -57,6 +71,12 @@ python scripts/fetch_papers.py daily --week 2026-W27 --limit 30
 python scripts/fetch_papers.py search "embodied AI robot" --limit 20
 python scripts/fetch_papers.py metadata 2606.29526
 python scripts/fetch_papers.py markdown 2606.29526
+
+# Download single paper (PDF from arXiv + markdown from HF)
+python scripts/fetch_papers.py download 2606.29526 -o papers --format both
+
+# Download today's daily papers as PDFs
+python scripts/fetch_papers.py download-daily --date 2026-07-07 -o papers/daily --format pdf --limit 20
 ```
 
 Uses Python 3 stdlib only; no pip install required.
