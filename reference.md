@@ -81,7 +81,7 @@ python scripts/fetch_papers.py markdown 2606.29526
 python scripts/fetch_papers.py download 2606.29526 -o papers --format both
 
 # Download today's daily papers as PDFs
-python scripts/fetch_papers.py download-daily --date 2026-07-07 -o papers/daily --format pdf --limit 20
+python scripts/fetch_papers.py download-daily --date 2026-07-07 -o hf-papers/downloads/daily --format pdf --limit 20
 ```
 
 Uses Python 3 stdlib only; no pip install required.

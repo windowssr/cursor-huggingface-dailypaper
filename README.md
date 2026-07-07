@@ -31,7 +31,7 @@ cd ~/.cursor/skills/huggingface-daily-papers && git pull
 3. [在 Cursor 中如何使用](#3-在-cursor-中如何使用)
 4. [功能一：Daily Paper 日报](#4-功能一daily-paper-日报)
 5. [功能二：领域 / 关键词深度解读](#5-功能二领域--关键词深度解读)
-6. [功能三：单篇论文解读](#6-功能三单篇论文解读)
+6. [功能三：单篇 / 领域论文解读](#6-功能三单篇--领域论文解读)
 7. [项目配置（hf-papers-watch.json）](#7-项目配置hf-papers-watchjson)
 8. [功能四：下载论文 PDF / Markdown](#8-功能四下载论文-pdf--markdown)
 9. [命令行脚本参考](#9-命令行脚本参考)
@@ -156,7 +156,7 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily -
 
 ### 4.4 报告格式（固定）
 
-保存路径：`reports/daily-papers/{YYYY-MM-DD}.md`
+保存路径：`hf-papers/reports/daily/{YYYY-MM-DD}.md`
 
 **必须包含以下五个章节（顺序固定）：**
 
@@ -168,7 +168,7 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily -
 | **Trend signals** | 3–5 条跨论文趋势 |
 | **Worth a deeper read** | Top 3–5 推荐深读及理由 |
 
-示例文件名：`reports/daily-papers/2026-07-07.md`
+示例文件名：`hf-papers/reports/daily/2026-07-07.md`
 
 ```
 # Daily Papers Digest — 2026-07-07
@@ -212,7 +212,14 @@ deep 模式：深度解读最近 trending 的 VLA 论文，重点看 3 篇
 
 ---
 
-## 6. 功能三：单篇论文解读
+## 6. 功能三：单篇 / 领域论文解读
+
+解读报告保存到：**`hf-papers/deep-dives/`**
+
+| 类型 | 文件名示例 |
+|------|-----------|
+| 单篇解读 | `2607.02642-gigaworld.md` |
+| 领域综述 | `2026-07-07-world-models.md` |
 
 支持的输入：`huggingface.co/papers/{id}`、`arxiv.org/abs/{id}`、 bare `{id}`
 
@@ -240,10 +247,13 @@ deep 模式：深度解读最近 trending 的 VLA 论文，重点看 3 篇
   "themes": ["robotics", "diffusion"],
   "depth": "overview",
   "language": "zh",
-  "report_path": "reports/daily-papers",
+  "root_path": "hf-papers",
+  "report_path": "hf-papers/reports/daily",
+  "download_path": "hf-papers/downloads/daily",
+  "paper_download_path": "hf-papers/downloads/papers",
+  "deep_dive_path": "hf-papers/deep-dives",
   "save_reports": true,
   "skip_existing_report": true,
-  "download_path": "papers/daily",
   "download_format": "both"
 }
 ```
@@ -252,14 +262,13 @@ deep 模式：深度解读最近 trending 的 VLA 论文，重点看 3 篇
 
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
-| `keywords` | `[]` | 搜索和过滤关键词 |
-| `themes` | `[]` | 日报聚类时优先突出的主题 |
-| `depth` | `overview` | `overview` 或 `deep` |
-| `language` | 跟随对话 | `zh` 或 `en` |
-| `report_path` | `reports/daily-papers` | 日报保存目录（相对项目根） |
-| `save_reports` | `true` | 是否自动保存报告到文件 |
-| `skip_existing_report` | `true` | 同日报告已存在则跳过，不覆盖 |
-| `download_path` | `papers/daily` | 论文下载目录（相对项目根） |
+| `root_path` | `hf-papers` | 所有输出的根目录 |
+| `report_path` | `hf-papers/reports/daily` | **日报** |
+| `download_path` | `hf-papers/downloads/daily` | **批量下载**（自动加 `{date}/` 子目录） |
+| `paper_download_path` | `hf-papers/downloads/papers` | **单篇下载** |
+| `deep_dive_path` | `hf-papers/deep-dives` | **论文解读 / 领域报告** |
+| `save_reports` | `true` | 是否自动保存 |
+| `skip_existing_report` | `true` | 同日日报已存在则跳过 |
 | `download_format` | `both` | `pdf` / `markdown` / `both` |
 
 ### 推荐项目目录结构
@@ -268,15 +277,17 @@ deep 模式：深度解读最近 trending 的 VLA 论文，重点看 3 篇
 your-project/
 ├── .cursor/
 │   └── hf-papers-watch.json
-├── reports/
-│   └── daily-papers/
-│       ├── 2026-07-06.md
-│       └── 2026-07-07.md
-└── papers/
-    └── daily/
-        └── 2026-07-07/
-            ├── 2607.02642.pdf
-            └── 2607.02642.md
+└── hf-papers/
+    ├── reports/daily/           # 日报
+    │   └── 2026-07-07.md
+    ├── downloads/
+    │   ├── daily/2026-07-07/    # 批量下载
+    │   │   └── 2607.02642.pdf
+    │   └── papers/              # 单篇下载
+    │       └── 2607.02642.pdf
+    └── deep-dives/              # 论文解读
+        ├── 2026-07-07-world-models.md
+        └── 2607.02642-gigaworld.md
 ```
 
 ---
@@ -297,15 +308,15 @@ your-project/
 
 | 场景 | 路径（相对项目根） |
 |------|-------------------|
-| 单篇 | `{download_path}/{id}.pdf` |
+| 单篇 | `{paper_download_path}/{id}.pdf` |
 | 批量 daily | `{download_path}/{YYYY-MM-DD}/{id}.pdf` |
 
-默认 `download_path` = `papers/daily`，即 `papers/daily/2026-07-07/2607.02642.pdf`。
+默认：`hf-papers/downloads/papers/` 与 `hf-papers/downloads/daily/2026-07-07/`
 
 ### 8.3 对话用法
 
 ```
-总结今天的 daily papers，并把 PDF 下载到 papers/daily/
+总结今天的 daily papers，并把 PDF 下载到 hf-papers/downloads/daily/
 ```
 
 ```
@@ -341,7 +352,7 @@ python fetch_papers.py download 2607.02642 -o papers --format both
 python fetch_papers.py download 2607.02642 -o papers --format pdf
 
 # 批量下载某日 daily papers（自动建日期子目录）
-python fetch_papers.py download-daily --date 2026-07-07 -o papers/daily --format pdf --limit 20
+python fetch_papers.py download-daily --date 2026-07-07 -o hf-papers/downloads/daily --format pdf --limit 20
 
 # 文件名含标题 slug
 python fetch_papers.py download 2607.02642 -o papers --use-title
@@ -364,7 +375,7 @@ curl -L -o paper.pdf "https://arxiv.org/pdf/2607.02642.pdf"
 - **同日已存在则跳过**（`skip_existing_report: true`）
 - 保存后在对话中告知**绝对路径**
 
-路径优先级：prompt 指定 > `report_path` 配置 > 默认 `reports/daily-papers/{date}.md`
+路径优先级：prompt 指定 > 配置 > 默认 `hf-papers/reports/daily/{date}.md`
 
 ---
 
@@ -383,7 +394,7 @@ curl -L -o paper.pdf "https://arxiv.org/pdf/2607.02642.pdf"
 ### 下载
 
 ```
-总结今天的 daily papers，并下载所有 PDF 到 papers/daily/
+总结今天的 daily papers，并下载所有 PDF 到 hf-papers/downloads/daily/
 ```
 
 ```
@@ -423,7 +434,7 @@ python fetch_papers.py daily --date 2026-07-07 --sort publishedAt --limit 50
 
 ### Q2: 今天的报告为什么没重新生成？
 
-默认 `skip_existing_report: true`。若 `reports/daily-papers/2026-07-07.md` 已存在，会直接读已有文件。说「重新生成」即可覆盖。
+默认 `skip_existing_report: true`。若 `hf-papers/reports/daily/2026-07-07.md` 已存在，会直接读已有文件。说「重新生成」即可覆盖。
 
 ### Q3: PDF 从哪里下载？
 

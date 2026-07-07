@@ -272,7 +272,7 @@ def main() -> None:
 
     dl = sub.add_parser("download", help="Download paper PDF (arXiv) and/or markdown (HF)")
     dl.add_argument("paper_id")
-    dl.add_argument("--output-dir", "-o", default="papers", help="Output directory")
+    dl.add_argument("--output-dir", "-o", default="hf-papers/downloads/papers", help="Output directory")
     dl.add_argument(
         "--format",
         "-f",
@@ -289,7 +289,7 @@ def main() -> None:
     dl_daily.add_argument("--month", help="Month, e.g. 2026-07")
     dl_daily.add_argument("--sort", default="publishedAt", choices=["publishedAt", "trending"])
     dl_daily.add_argument("--limit", type=int, default=50)
-    dl_daily.add_argument("--output-dir", "-o", default="papers/daily", help="Output directory")
+    dl_daily.add_argument("--output-dir", "-o", default="hf-papers/downloads/daily", help="Output directory")
     dl_daily.add_argument(
         "--format",
         "-f",

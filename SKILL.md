@@ -34,8 +34,8 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily -
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py search "your keywords" --limit 30
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py metadata PAPER_ID
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py markdown PAPER_ID
-python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download PAPER_ID -o papers --format both
-python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download-daily --date YYYY-MM-DD -o papers/daily --format pdf
+python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download PAPER_ID -o hf-papers/downloads/papers --format both
+python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py download-daily --date YYYY-MM-DD -o hf-papers/downloads/daily --format pdf
 ```
 
 **Fallback:** `curl` the same endpoints (see [reference.md](reference.md)).
@@ -103,7 +103,7 @@ After writing the digest, **always save** the full report as a markdown file unl
 
 1. **User-specified path** in the prompt (absolute or relative to workspace), e.g. `保存到 docs/papers/2026-07-06.md`
 2. **Project config** `.cursor/hf-papers-watch.json` → `report_path` (see [Report path config](#report-path-config))
-3. **Default:** `{workspace}/reports/daily-papers/{YYYY-MM-DD}.md`
+3. **Default:** `{workspace}/hf-papers/reports/daily/{YYYY-MM-DD}.md`
 
 Rules:
 
@@ -131,7 +131,7 @@ If the user names domains or keywords (e.g. "我只关心 VLA 和 diffusion"):
 
 ### Daily digest report template (required)
 
-**Always save** to `{report_path}/{YYYY-MM-DD}.md` (default: `reports/daily-papers/2026-07-07.md`).
+**Always save** to `{report_path}/{YYYY-MM-DD}.md` (default: `hf-papers/reports/daily/2026-07-07.md`).
 
 Use **exactly** these five sections, in this order. Do not rename, omit, or reorder them. Write in the user's language for prose; keep section headings as shown below.
 
@@ -184,11 +184,34 @@ Use **exactly** these five sections, in this order. Do not rename, omit, or reor
 
 **Formatting rules:**
 
-- File path: `reports/daily-papers/{YYYY-MM-DD}.md` unless user or config overrides `report_path`.
+- File path: `hf-papers/reports/daily/{YYYY-MM-DD}.md` unless user or config overrides `report_path`.
 - Every paper cited must link to `https://huggingface.co/papers/{id}`.
 - **概览** = compact table only; no long prose.
 - **解读** = detailed problem → method → results → why care.
 - Chat reply can be shorter; the **saved file must follow the full template**.
+
+### Project folder layout (required)
+
+All outputs live under `{root_path}/` (default: `hf-papers/`):
+
+```
+hf-papers/
+├── reports/
+│   └── daily/
+│       └── {YYYY-MM-DD}.md              # Daily digest（日报）
+├── downloads/
+│   ├── daily/
+│   │   └── {YYYY-MM-DD}/                # Batch from daily feed
+│   │       ├── {id}.pdf
+│   │       └── {id}.md
+│   └── papers/
+│       └── {id}.pdf                     # Single ad-hoc download
+└── deep-dives/
+    ├── {YYYY-MM-DD}-{topic-slug}.md     # Domain / keyword deep dive
+    └── {id}-{short-title}.md            # Single paper interpretation
+```
+
+Create parent directories if missing.
 
 ### Report path config
 
@@ -196,7 +219,11 @@ If `{workspace}/.cursor/hf-papers-watch.json` exists, read it before saving:
 
 ```json
 {
-  "report_path": "reports/daily-papers",
+  "root_path": "hf-papers",
+  "report_path": "hf-papers/reports/daily",
+  "download_path": "hf-papers/downloads/daily",
+  "paper_download_path": "hf-papers/downloads/papers",
+  "deep_dive_path": "hf-papers/deep-dives",
   "save_reports": true,
   "skip_existing_report": true,
   "language": "zh"
@@ -205,17 +232,14 @@ If `{workspace}/.cursor/hf-papers-watch.json` exists, read it before saving:
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `report_path` | `reports/daily-papers` | Directory for daily digests (relative to workspace) |
+| `root_path` | `hf-papers` | Root folder for all HF papers outputs |
+| `report_path` | `hf-papers/reports/daily` | Daily digest reports |
+| `download_path` | `hf-papers/downloads/daily` | Batch daily downloads (`{date}/` subfolder added) |
+| `paper_download_path` | `hf-papers/downloads/papers` | Single-paper PDF/markdown downloads |
+| `deep_dive_path` | `hf-papers/deep-dives` | Domain deep dives and single-paper interpretations |
 | `save_reports` | `true` | Set `false` to skip auto-save |
-| `skip_existing_report` | `true` | If report for that date already exists, do not regenerate |
+| `skip_existing_report` | `true` | If daily report for that date exists, do not regenerate |
 | `language` | match user | Report language hint |
-
-Domain deep dives use `report_path` from the same file, or append `-watch` suffix if `domain_report_path` is set.
-
-| Field | Default | Description |
-|-------|---------|-------------|
-| `download_path` | `papers` | Default directory for downloaded PDFs/markdown |
-| `download_format` | `both` | `pdf`, `markdown`, or `both` |
 
 ---
 
@@ -244,20 +268,21 @@ There is **no** Hugging Face PDF download API. Always use arXiv for PDFs.
 ### Resolve output directory
 
 1. User-specified path in prompt
-2. `.cursor/hf-papers-watch.json` → `download_path`
-3. Default: `{workspace}/papers/` or `{workspace}/papers/daily/{YYYY-MM-DD}/` for daily batch
+2. `.cursor/hf-papers-watch.json` → `download_path` (daily batch) or `paper_download_path` (single)
+3. Default daily batch: `{workspace}/hf-papers/downloads/daily/{YYYY-MM-DD}/`
+4. Default single: `{workspace}/hf-papers/downloads/papers/`
 
 ### Commands
 
 ```bash
 # Single paper: PDF + markdown
-python scripts/fetch_papers.py download 2607.02642 -o papers --format both
+python scripts/fetch_papers.py download 2607.02642 -o hf-papers/downloads/papers --format both
 
 # PDF only
 python scripts/fetch_papers.py download 2607.02642 -o papers --format pdf
 
 # All papers from today's daily feed
-python scripts/fetch_papers.py download-daily --date 2026-07-07 -o papers/daily --format pdf --limit 20
+python scripts/fetch_papers.py download-daily --date 2026-07-07 -o hf-papers/downloads/daily --format pdf --limit 20
 
 # Filenames with title slug
 python scripts/fetch_papers.py download 2607.02642 -o papers --use-title
@@ -286,8 +311,21 @@ Progress:
 - [ ] Shortlist candidates
 - [ ] Fetch full content for top picks
 - [ ] Write detailed interpretations
-- [ ] Save report to resolved path (same rules as daily digest)
+- [ ] Save report to resolved path (see [Project folder layout](#project-folder-layout-required))
 ```
+
+### Save deep dive reports
+
+After writing a domain deep dive or single-paper interpretation, **save to `deep_dive_path`**:
+
+| Type | Filename | Example |
+|------|----------|---------|
+| Domain / keywords | `{YYYY-MM-DD}-{topic-slug}.md` | `2026-07-07-world-models.md` |
+| Single paper | `{id}-{short-title-slug}.md` | `2607.02642-gigaworld.md` |
+
+Resolve path: prompt指定 > `deep_dive_path` in config > default `hf-papers/deep-dives/`.
+
+Do **not** save deep dives into `report_path` (daily reports only).
 
 ### Steps
 
@@ -380,8 +418,11 @@ If the user wants ongoing tracking, offer to save a watch config in the workspac
   "keywords": ["VLA", "vision language action", "embodied AI"],
   "themes": ["robotics", "world models"],
   "depth": "overview",
-  "report_path": "reports/domain-watch/",
-  "download_path": "papers",
+  "root_path": "hf-papers",
+  "report_path": "hf-papers/reports/daily",
+  "download_path": "hf-papers/downloads/daily",
+  "paper_download_path": "hf-papers/downloads/papers",
+  "deep_dive_path": "hf-papers/deep-dives",
   "download_format": "both"
 }
 ```
