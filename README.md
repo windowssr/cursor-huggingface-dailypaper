@@ -350,7 +350,7 @@ python fetch_papers.py download 2607.02642 -o papers --use-title
 ### 9.3 curl 备选
 
 ```bash
-curl "https://huggingface.co/api/daily_papers?limit=20&sort=trending&date=2026-07-07"
+curl "https://huggingface.co/api/daily_papers?limit=20&sort=publishedAt&date=2026-07-07"
 curl "https://huggingface.co/api/papers/2607.02642"
 curl "https://huggingface.co/papers/2607.02642.md"
 curl -L -o paper.pdf "https://arxiv.org/pdf/2607.02642.pdf"
@@ -429,11 +429,11 @@ python fetch_papers.py daily --date 2026-07-07 --sort publishedAt --limit 50
 
 HF 不提供 PDF。Skill 从 arXiv 下载：`https://arxiv.org/pdf/{id}.pdf`。
 
-### Q3: 下载路径在哪改？
+### Q4: 下载路径在哪改？
 
 编辑项目 `.cursor/hf-papers-watch.json` 的 `download_path`，或在 prompt 里指定路径。
 
-### Q4: 网络报错？
+### Q5: 网络报错？
 
 需能访问 `huggingface.co` 和 `arxiv.org`。检查代理后在终端跑 `fetch_papers.py daily --limit 3` 验证。
 
