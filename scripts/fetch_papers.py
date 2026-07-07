@@ -79,15 +79,30 @@ def _normalize_daily_entry(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _submitted_on_daily_date(entry: dict[str, Any]) -> str | None:
+    paper = entry.get("paper") or entry
+    submitted = paper.get("submittedOnDailyAt") or entry.get("submittedOnDailyAt")
+    if not submitted:
+        return None
+    return submitted[:10]
+
+
 def fetch_daily_papers(
     *,
     target_date: str | None = None,
     week: str | None = None,
     month: str | None = None,
-    sort: str = "trending",
+    sort: str = "publishedAt",
     limit: int = 50,
     max_pages: int = 5,
+    strict_date: bool = True,
 ) -> list[dict[str, Any]]:
+    """Fetch daily papers.
+
+    IMPORTANT: sort=trending returns globally trending papers (often old/high-upvote),
+    NOT papers submitted on the requested date. For a specific day's feed, use
+    sort=publishedAt (default) and strict_date=True.
+    """
     results: list[dict[str, Any]] = []
     for page in range(max_pages):
         params: dict[str, str | int] = {"p": page, "limit": min(limit, 100), "sort": sort}
@@ -101,10 +116,13 @@ def fetch_daily_papers(
         batch = _get(url)
         if not batch:
             break
-        results.extend(_normalize_daily_entry(e) for e in batch)
-        if len(batch) < params["limit"]:
-            break
-        if len(results) >= limit:
+        for entry in batch:
+            if target_date and strict_date and _submitted_on_daily_date(entry) != target_date:
+                continue
+            results.append(_normalize_daily_entry(entry))
+            if len(results) >= limit:
+                break
+        if len(batch) < params["limit"] or len(results) >= limit:
             break
     return results[:limit]
 
@@ -201,9 +219,10 @@ def download_daily_papers(
     target_date: str | None = None,
     week: str | None = None,
     month: str | None = None,
-    sort: str = "trending",
+    sort: str = "publishedAt",
     limit: int = 50,
     use_title: bool = False,
+    strict_date: bool = True,
 ) -> dict[str, Any]:
     papers = fetch_daily_papers(
         target_date=target_date,
@@ -211,6 +230,7 @@ def download_daily_papers(
         month=month,
         sort=sort,
         limit=limit,
+        strict_date=strict_date,
     )
     downloads: list[dict[str, Any]] = []
     for entry in papers:
@@ -234,8 +254,11 @@ def main() -> None:
     daily.add_argument("--date", help="YYYY-MM-DD (default: today)")
     daily.add_argument("--week", help="ISO week, e.g. 2026-W27")
     daily.add_argument("--month", help="Month, e.g. 2026-07")
-    daily.add_argument("--sort", default="trending", choices=["trending", "publishedAt"])
+    daily.add_argument("--sort", default="publishedAt", choices=["publishedAt", "trending"],
+                       help="publishedAt = papers submitted on that date (default); trending = global all-time hot list")
     daily.add_argument("--limit", type=int, default=50)
+    daily.add_argument("--no-strict-date", action="store_true",
+                       help="Do not filter by submittedOnDailyAt (not recommended for daily digest)")
 
     search = sub.add_parser("search", help="Search papers by keyword")
     search.add_argument("query")
@@ -264,7 +287,7 @@ def main() -> None:
     dl_daily.add_argument("--date", help="YYYY-MM-DD (default: today)")
     dl_daily.add_argument("--week", help="ISO week, e.g. 2026-W27")
     dl_daily.add_argument("--month", help="Month, e.g. 2026-07")
-    dl_daily.add_argument("--sort", default="trending", choices=["trending", "publishedAt"])
+    dl_daily.add_argument("--sort", default="publishedAt", choices=["publishedAt", "trending"])
     dl_daily.add_argument("--limit", type=int, default=50)
     dl_daily.add_argument("--output-dir", "-o", default="papers/daily", help="Output directory")
     dl_daily.add_argument(
@@ -296,6 +319,7 @@ def main() -> None:
             month=args.month,
             sort=args.sort,
             limit=args.limit,
+            strict_date=not args.no_strict_date,
         )
         print(json.dumps({"date": target, "count": len(data), "papers": data}, ensure_ascii=False, indent=2))
     elif args.command == "search":
@@ -333,6 +357,7 @@ def main() -> None:
             sort=args.sort,
             limit=args.limit,
             use_title=args.use_title,
+            strict_date=True,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         saved_count = sum(len(item["saved"]) for item in result["downloads"])

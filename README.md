@@ -420,7 +420,7 @@ HF 不提供 PDF。Skill 从 arXiv 下载：`https://arxiv.org/pdf/{id}.pdf`。
 
 需能访问 `huggingface.co` 和 `arxiv.org`。检查代理后在终端跑 `fetch_papers.py daily --limit 3` 验证。
 
-### Q5: 和 huggingface-papers 官方 skill 的区别？
+### Q6: 和 huggingface-papers 官方 skill 的区别？
 
 | Skill | 侧重 |
 |-------|------|

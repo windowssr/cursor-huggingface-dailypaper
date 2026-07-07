@@ -30,7 +30,7 @@ Parse paper IDs from: `huggingface.co/papers/{id}`, `arxiv.org/abs/{id}`, bare `
 **Preferred:** run the bundled script (stdlib only):
 
 ```bash
-python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily --date YYYY-MM-DD --sort trending --limit 50
+python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py daily --date YYYY-MM-DD --sort publishedAt --limit 50
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py search "your keywords" --limit 30
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py metadata PAPER_ID
 python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py markdown PAPER_ID
@@ -43,10 +43,22 @@ python ~/.cursor/skills/huggingface-daily-papers/scripts/fetch_papers.py downloa
 **PDF note:** Hugging Face does **not** host PDFs. PDF downloads use arXiv: `https://arxiv.org/pdf/{id}.pdf`. HF only provides metadata JSON and optional markdown (`.md`).
 
 - Default date: today (user local date if known, else UTC).
+- **Daily digest MUST use `--sort publishedAt`** (not `trending`). See [Date and sort pitfalls](#date-and-sort-pitfalls).
 - Paginate with `--limit` up to 100; increase `max_pages` in script if needed.
 - On network failure: retry once, then report the error clearly.
 
 For deep analysis, fetch **metadata first**, then **markdown** for top papers. If markdown 404s, use abstract + arXiv fallback.
+
+### Date and sort pitfalls
+
+| `sort` | With `date=2026-07-07` | Use for daily digest? |
+|--------|------------------------|------------------------|
+| **`publishedAt`** | Papers **submitted to Daily Papers on that date** | **Yes (default)** |
+| `trending` | **Global all-time hot papers** (SkillOpt 251↑, LlamaFactory 2024…) | **No** |
+
+The script defaults to `publishedAt` and filters by `submittedOnDailyAt` matching the date. Never use `sort=trending` for a daily digest unless the user explicitly asks for "全站热门" / "all-time trending".
+
+Always pass **`--date YYYY-MM-DD`** explicitly. Verify fetched papers: arXiv IDs like `2607.xxxxx` and `submitted_on_daily_at` should match the target date.
 
 ---
 
@@ -102,7 +114,7 @@ Rules:
 
 ### Steps
 
-1. **Fetch** today's (or requested date's) daily papers with `sort=trending`.
+1. **Fetch** the target date's daily papers with **`--sort publishedAt --date YYYY-MM-DD`** (strict date filter on).
 2. **Cluster** papers into 4–8 themes (e.g. LLM reasoning, VLA/robotics, diffusion, RAG, safety, training efficiency). A paper may appear in one primary theme.
 3. **Rank** within each theme by upvotes; note submitter/org when notable.
 4. **Summarize** each highlighted paper in 2–4 sentences: problem → method → result → why it matters.

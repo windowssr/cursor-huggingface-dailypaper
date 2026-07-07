@@ -38,7 +38,7 @@ Markdown on HF depends on arXiv HTML existing; otherwise 404 and fall back to PD
 | `month` | `2026-07` | Calendar month |
 | `p` | `0` | Page index (0-based) |
 | `limit` | `50` | 1–100 |
-| `sort` | `trending` | `trending` or `publishedAt` |
+| `sort` | `publishedAt` | **`publishedAt`** for that day's submissions; **`trending`** = global all-time hot list (wrong for daily digest) |
 | `submitter` | `username` | Filter by submitter |
 
 ## Search query parameters
@@ -66,7 +66,12 @@ Markdown on HF depends on arXiv HTML existing; otherwise 404 and fall back to PD
 ## Script usage
 
 ```bash
-python scripts/fetch_papers.py daily --date 2026-07-06 --sort trending --limit 50
+python scripts/fetch_papers.py daily --date 2026-07-07 --sort publishedAt --limit 50
+```
+
+**Do not use `sort=trending` for daily digest** — it returns old high-upvote papers (e.g. SkillOpt, LlamaFactory), not that day's submissions. The script filters by `submittedOnDailyAt` when a date is set.
+
+```bash
 python scripts/fetch_papers.py daily --week 2026-W27 --limit 30
 python scripts/fetch_papers.py search "embodied AI robot" --limit 20
 python scripts/fetch_papers.py metadata 2606.29526
