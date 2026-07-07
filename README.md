@@ -404,11 +404,28 @@ deep 模式：最近一周 world model 相关论文，解读 top 3
 
 ## 12. 常见问题
 
-### Q1: 今天的报告为什么没重新生成？
+### Q1: 为什么爬到了旧论文（SkillOpt、LlamaFactory 等）？
+
+**不是日期选错，而是 `sort=trending` 用错了。**
+
+| sort | 含义 |
+|------|------|
+| **`publishedAt`（默认）** | 当天提交到 Daily Papers 的论文 ✅ |
+| `trending` | 全站历史累计 upvote 最高的老论文 ❌ |
+
+正确用法：
+
+```bash
+python fetch_papers.py daily --date 2026-07-07 --sort publishedAt --limit 50
+```
+
+若已有错误报告，说「**重新生成** 2026-07-07 的 daily papers」即可覆盖。
+
+### Q2: 今天的报告为什么没重新生成？
 
 默认 `skip_existing_report: true`。若 `reports/daily-papers/2026-07-07.md` 已存在，会直接读已有文件。说「重新生成」即可覆盖。
 
-### Q2: PDF 从哪里下载？
+### Q3: PDF 从哪里下载？
 
 HF 不提供 PDF。Skill 从 arXiv 下载：`https://arxiv.org/pdf/{id}.pdf`。
 
